@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buscador de espectros</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f1f3ef;--panel:#fff;--ink:#16202a;--mut:#5f6b73;--line:#d4d9d3;--acc:#0b7a75;--sel:#c2410c;--stage:#0c0f12;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1316;--panel:#161d22;--ink:#e6ebe8;--mut:#8a979d;--line:#27333a;--acc:#3fd0c4;--sel:#ff9f5a;--stage:#07090b}}
+:root[data-theme="dark"]{--bg:#0e1316;--panel:#161d22;--ink:#e6ebe8;--mut:#8a979d;--line:#27333a;--acc:#3fd0c4;--sel:#ff9f5a;--stage:#07090b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;padding:20px 16px 40px}
+main{max-width:1100px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:22px;font-weight:600;margin:0}
+p.sub{margin:2px 0 0;color:var(--mut);max-width:70ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+button,.btn{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 13px;border-radius:6px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.primary{color:#04201e}}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#stage{position:relative;background:var(--stage);border-radius:6px;overflow:hidden;touch-action:pan-y}
+#stage canvas{display:block;width:100%}
+#ov{position:absolute;inset:0;height:100%;cursor:crosshair}
+#empty{position:absolute;inset:0;display:grid;place-items:center;color:#9aa6ab;text-align:center;padding:20px;pointer-events:none}
+#msg{color:var(--mut);min-height:22px;margin-top:8px;font-size:14px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 22px}
+.ctl label{display:grid;gap:2px;font-weight:500}
+.ctl small{color:var(--mut);font-weight:400}
+.ctl output{color:var(--acc);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--acc)}
+#list{display:grid;gap:6px;margin-top:10px;max-height:460px;overflow:auto}
+.it{display:grid;grid-template-columns:34px 30px 120px 1fr auto;gap:12px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.it:hover,.it.on{border-color:var(--acc)}
+.it.on{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.it canvas{width:120px;height:40px;border-radius:3px;background:#000}
+.it .n{color:var(--mut);text-align:right}
+.it input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.it.pn{border-left:3px solid #d36bff}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.it .t{font-variant-numeric:tabular-nums}
+.it .s{font-weight:600;font-variant-numeric:tabular-nums}
+.it.q .s{color:var(--sel)}
+.hint{color:var(--mut);font-size:14px;font-weight:400}
+.hd{display:grid;grid-template-columns:34px 30px 120px 1fr auto;gap:12px;align-items:center;padding:10px 9px 0;color:var(--mut);font-size:13px;font-weight:500;position:relative}
+.hd button{padding:3px 10px;font-size:13px}
+.hd button.on{border-color:var(--acc);color:var(--acc)}
+#pop{position:absolute;right:0;top:100%;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:8px;width:270px;box-shadow:0 8px 24px rgba(0,0,0,.28);color:var(--ink);font-size:14px}
+#pop[hidden]{display:none}
+#pop button{text-align:left;font-size:14px;padding:6px 10px}
+#pop input,#pop select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+#pop hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
+#pop .r{display:flex;gap:8px;align-items:center}
+#co{display:block;width:100%;height:40px;margin-top:12px;background:var(--stage);border-radius:6px;cursor:grab;touch-action:none}
+#tiers{background:var(--stage);border-radius:0 0 6px 6px;position:relative}
+#tsel{position:absolute;top:0;bottom:0;display:none;background:rgba(255,159,90,.15);border-left:2px solid #ff9f5a;border-right:2px solid #ff9f5a;pointer-events:none;z-index:4}
+#ctx{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:2px;min-width:240px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#ctx[hidden]{display:none}
+#ctx button{text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:5px;font-size:14px}
+#ctx button:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+#ctx .h{padding:4px 10px;color:var(--mut);font-size:12px}
+.tr{position:relative;height:38px;border-top:1px solid #2a343a}
+.tr.on{box-shadow:inset 0 0 0 1px var(--acc)}
+.tn{position:absolute;left:3px;top:3px;width:70px;z-index:3;font:600 11px "IBM Plex Sans",system-ui,sans-serif;color:#9fb0b6;background:rgba(0,0,0,.55);border:0;border-radius:3px;padding:1px 4px}
+.iv{position:absolute;top:0;height:100%;border:0;background:transparent;color:#e8eef0;font:13px "IBM Plex Sans",system-ui,sans-serif;padding:10px 5px 0;min-width:0;outline:0;border-radius:0}
+.iv:focus{background:rgba(63,208,196,.16)}
+.bh{position:absolute;top:0;height:100%;width:9px;margin-left:-4px;cursor:ew-resize;z-index:2}
+.bh::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:#ffd24a}
+.tb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#clist{display:grid;gap:6px;margin-top:10px;max-height:380px;overflow:auto}
+.cw{display:grid;grid-template-columns:24px minmax(80px,1fr) 88px 88px auto;gap:8px;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+.cw.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.cw input[type=text],.cw input[type=number]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);width:100%;min-width:0}
+.cw input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
+.cw button{padding:3px 9px}
+.tr.cut{background:rgba(110,220,130,.05)}
+.cb{position:absolute;top:5px;bottom:5px;border:1px solid #6edc82;background:rgba(110,220,130,.18);border-radius:3px}
+.cb.off{border-color:#8a979d;background:rgba(150,150,150,.12)}
+.cb input{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color:#e8eef0;font:12px "IBM Plex Sans",system-ui,sans-serif;padding:0 8px;outline:0;min-width:0}
+.ch{position:absolute;top:-5px;bottom:-5px;width:11px;cursor:ew-resize;z-index:2}
+.ch.l{left:-6px}.ch.r{right:-5px}
+.ch::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px;background:#6edc82}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Buscador de espectros</h1>
+<p class="sub">Sube un audio, selecciona un tramo en la forma de onda o en el espectrograma y encuentra otros tramos cuya imagen espectral se parezca, aunque no sean idénticos.</p>
+</header>
+
+<section class="panel">
+<div class="bar">
+<label class="btn" for="file">Elegir audio<input id="file" type="file" accept="audio/*" hidden></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button id="bPlay" disabled>Reproducir selección</button>
+<button id="bZoomSel" disabled>Zoom a la selección</button>
+<button id="bAll" disabled>Ver todo</button>
+</div>
+</div>
+<canvas id="co" height="40"></canvas>
+<div id="stage" style="margin-top:8px">
+<canvas id="cw" height="110"></canvas>
+<canvas id="cs" height="250"></canvas>
+<canvas id="ov"></canvas>
+<div id="empty">Arrastra un archivo de audio aquí o usa «Elegir audio»</div>
+</div>
+<div id="tiers"></div>
+<div class="tb"><button id="bTier">+ Capa</button><button id="bDelTier">Quitar capa activa</button><button id="bMark">Marcar separación (B)</button><button id="bMarkSel">Bordes de la selección</button><button id="bSelIv">Seleccionar intervalo</button><label class="btn" for="tgf">Importar TextGrid<input id="tgf" type="file" accept=".TextGrid,.textgrid,.txt,text/plain" hidden></label><span style="flex:1"></span><button id="bCsv">Exportar CSV</button><button id="bTg">Exportar TextGrid</button></div>
+<div id="msg">Rueda: zoom · Mayús + rueda o la franja superior: desplazarse · arrastrar: seleccionar · clic: situar el cursor.</div>
+<div class="hint" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 16px"><span><i class="sw" style="background:#ff9f5a"></i>Selección / referencia</span><span><i class="sw" style="background:#3fd0c4"></i>Resultado</span><span><i class="sw" style="background:#d36bff"></i>Resultado fijado</span><span><i class="sw" style="background:#6edc82"></i>Recorte marcado</span><span><i class="sw" style="background:#8a979d"></i>Recorte sin marcar</span><span><i class="sw" style="background:#ffd24a"></i>Límites de capa</span></div>
+</section>
+
+<section class="panel">
+<div class="ctl">
+<label>Similitud mínima <output id="oThr"></output><input id="thr" type="range" min="30" max="95" value="55"><small>Se aplica al instante sobre la última búsqueda.</small></label>
+<label>Tolerancia de duración <output id="oTt"></output><input id="tt" type="range" min="0" max="30" value="15"><small>Acepta tramos algo más rápidos o lentos.</small></label>
+<label>Tolerancia de frecuencia <output id="oTf"></output><input id="tf" type="range" min="0" max="4" value="2"><small>Acepta desplazamientos verticales en bandas.</small></label>
+<label>Suavizado de imagen <output id="oSm"></output><input id="sm" type="range" min="0" max="3" value="1"><small>Difumina antes de comparar: más tolerante al detalle.</small></label>
+</div>
+<div style="margin-top:14px"><button id="bFind" class="primary" disabled>Buscar similares</button></div>
+</section>
+
+<section class="panel">
+<div class="bar"><strong>Resultados <span id="cnt" class="hint"></span></strong><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bPinAll">Fijar visibles</button><button id="bClean">Quitar no fijados</button><button id="bPrev">◀ Anterior</button><button id="bNext">Siguiente ▶</button></div></div>
+<div class="hd"><span>Fijar</span><span style="text-align:right">N.º</span><span>Espectro</span><span>Tiempo</span>
+<button id="fbtn" aria-haspopup="true">Similitud ▾</button>
+<div id="pop" hidden>
+<button data-sort="desc">Ordenar de mayor a menor</button>
+<button data-sort="asc">Ordenar de menor a mayor</button>
+<button data-sort="time">Ordenar por tiempo</button>
+<hr>
+<label>Mostrar si la similitud es
+<select id="fop"><option value="ge">mayor o igual que</option><option value="le">menor o igual que</option><option value="eq">igual a (±1 %)</option><option value="bt">entre</option></select></label>
+<div class="r"><input id="fv1" type="number" min="0" max="100" value="70"><span id="fr2" class="r" hidden><span>y</span><input id="fv2" type="number" min="0" max="100" value="100"></span><span>%</span></div>
+<div class="r"><button id="fApply" class="primary">Aplicar</button><button id="fClear">Quitar filtro</button></div>
+</div></div>
+<div id="list"><span class="hint">Aún no hay resultados. Selecciona un tramo y pulsa «Buscar similares».</span></div>
+</section>
+<section class="panel">
+<div class="bar"><strong>Recortes para exportar <span id="ccnt" class="hint"></span></strong>
+<div class="tb" style="margin:0"><button id="cSel">Añadir selección</button><button id="cRes">Añadir resultados visibles</button><button id="cTier">Desde la capa activa</button><button id="cAll">Marcar todos</button><button id="cNone">Ninguno</button><button id="cExp" class="primary" disabled>Exportar audio (ZIP)</button></div></div>
+<p class="hint" style="margin:6px 0 0">Los recortes no tienen que ser continuos: marca solo los que quieras. Cada uno se exporta como WAV con su etiqueta en el nombre, más un CSV con los tiempos. Para ajustar los límites arrastra los bordes en la fila verde «Recortes» o edita los segundos aquí.</p>
+<div id="clist"></div>
+</section>
+</main>
+<div id="ctx" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const NF=1024,NB=64;
+const AC=new (window.AudioContext||window.webkitAudioContext)();
+let A=null,buf=null,view=[0,1],sel=null,drag=null,best=null,bw=null,Q=null,results=[],active=-1,src=null;
+const tick=()=>new Promise(r=>setTimeout(r));
+const msg=t=>$('#msg').textContent=t;
+const fmt=s=>{const m=Math.floor(s/60);return m+':'+(s-m*60).toFixed(2).padStart(5,'0')};
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+for(let L=2;L<=n;L<<=1){const g=-2*Math.PI/L,wr=Math.cos(g),wi=Math.sin(g);for(let i=0;i<n;i+=L){let cr=1,ci=0;for(let k=0;k<L/2;k++){const a=i+k,b=a+L/2,xr=re[b]*cr-im[b]*ci,xi=re[b]*ci+im[b]*cr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+
+async function spec(d,sr){
+const hop=Math.max(64,Math.round(sr/100)),T=Math.max(1,Math.floor((d.length-NF)/hop)+1);
+const win=Float32Array.from({length:NF},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(NF-1)));
+const fmax=Math.min(sr/2,12000),bh=sr/NF,mel=f=>2595*Math.log10(1+f/700),imel=m=>700*(10**(m/2595)-1);
+const ix=[];for(let b=0;b<=NB;b++)ix.push(Math.min(NF/2-1,Math.round(imel(mel(fmax)*b/NB)/bh)));
+const F=new Float32Array(T*NB),re=new Float32Array(NF),im=new Float32Array(NF);let mx=-1e9;
+for(let t=0;t<T;t++){const o=t*hop;for(let i=0;i<NF;i++){re[i]=(d[o+i]||0)*win[i];im[i]=0}
+fft(re,im);
+for(let b=0;b<NB;b++){let s=0;const lo=ix[b],hi=Math.max(lo+1,ix[b+1]);for(let k=lo;k<hi;k++)s+=re[k]*re[k]+im[k]*im[k];const db=10*Math.log10(s/(hi-lo)+1e-10);F[t*NB+b]=db;if(db>mx)mx=db}
+if(t%200==0){msg('Calculando espectrograma… '+Math.round(100*t/T)+' %');await tick()}}
+for(let i=0;i<F.length;i++)F[i]=Math.min(1,Math.max(0,(F[i]-(mx-70))/70));
+return{F,T,hop,sr,hs:hop/sr,fmax}}
+
+const stops=[[0,[0,0,4]],[.25,[59,15,112]],[.5,[140,41,129]],[.75,[222,73,104]],[.9,[254,159,109]],[1,[252,253,191]]];
+function cmap(v){for(let i=1;i<stops.length;i++)if(v<=stops[i][0]){const[a,p]=stops[i-1],[b,q]=stops[i],f=(v-a)/(b-a);return p.map((x,k)=>x+(q[k]-x)*f)}return stops[5][1]}
+function mkImg(S){const c=document.createElement('canvas');c.width=S.T;c.height=NB;const g=c.getContext('2d'),im=g.createImageData(S.T,NB);
+for(let t=0;t<S.T;t++)for(let b=0;b<NB;b++){const[r,gg,bb]=cmap(S.F[t*NB+b]),o=((NB-1-b)*S.T+t)*4;im.data[o]=r;im.data[o+1]=gg;im.data[o+2]=bb;im.data[o+3]=255}
+g.putImageData(im,0,0);return c}
+
+function blur(F,T,r){let a=F;for(let n=0;n<r;n++){const o=new Float32Array(a.length);
+for(let t=0;t<T;t++)for(let b=0;b<NB;b++){let s=0,c=0;for(let dt=-1;dt<=1;dt++){const tt=t+dt;if(tt<0||tt>=T)continue;for(let db=-1;db<=1;db++){const bb=b+db;if(bb<0||bb>=NB)continue;s+=a[tt*NB+bb];c++}}o[t*NB+b]=s/c}a=o}return a}
+
+/* ---------- dibujo ---------- */
+function size(){const st=$('#stage'),w=Math.round(st.clientWidth*devicePixelRatio);
+for(const id of['cw','cs']){const c=$('#'+id);c.width=w;c.height=Math.round((id=='cw'?110:250)*devicePixelRatio);c.style.height=(id=='cw'?110:250)+'px'}
+const o=$('#ov');o.width=w;o.height=Math.round(360*devicePixelRatio)}
+const x2t=x=>view[0]+x/$('#ov').clientWidth*(view[1]-view[0]);
+const t2x=(t,W)=>(t-view[0])/(view[1]-view[0])*W;
+function draw(){if(!A)return;drawWave();drawSpec();drawOv();drawTiers()}
+function drawWave(){const c=$('#cw'),g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);
+const d=A.data,sr=A.sr,i0=Math.max(0,Math.floor(view[0]*sr)),i1=Math.min(d.length,Math.ceil(view[1]*sr));
+g.fillStyle=cv('--acc');const mid=H/2,per=(i1-i0)/W,stp=Math.max(1,Math.floor(per/40));
+for(let x=0;x<W;x++){let lo=0,hi=0;const a=i0+Math.floor(x*per),b=Math.min(i1,i0+Math.floor((x+1)*per)+1);for(let i=a;i<b;i+=stp){const v=d[i];if(v<lo)lo=v;if(v>hi)hi=v}
+g.fillRect(x,mid-hi*mid*.95,1,Math.max(1,(hi-lo)*mid*.95))}}
+function drawSpec(){const c=$('#cs'),g=c.getContext('2d');g.imageSmoothingEnabled=true;
+g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
+const s0=view[0]/A.hs,sw=(view[1]-view[0])/A.hs;g.drawImage(A.img,s0,0,sw,NB,0,0,c.width,c.height)}
+function drawOv(){const c=$('#ov'),g=c.getContext('2d'),W=c.width,H=c.height,k=devicePixelRatio;g.clearRect(0,0,W,H);
+const span=view[1]-view[0],steps=[.01,.02,.05,.1,.2,.5,1,2,5,10,20,30,60,120,300,600];const st=steps.find(s=>span/s<=9)||600;
+g.font=(11*k)+'px sans-serif';g.fillStyle='rgba(255,255,255,.75)';g.strokeStyle='rgba(255,255,255,.2)';
+for(let t=Math.ceil(view[0]/st)*st;t<view[1];t+=st){const x=t2x(t,W);g.beginPath();g.moveTo(x,H-14*k);g.lineTo(x,H);g.stroke();g.fillText(fmt(t),x+3*k,H-3*k)}
+const box=(a,b,fill,line,lw)=>{const x1=t2x(a,W),x2=t2x(b,W);g.fillStyle=fill;g.fillRect(x1,0,x2-x1,H);g.strokeStyle=line;g.lineWidth=lw*k;g.strokeRect(x1,0,x2-x1,H)};
+results.forEach((r,i)=>{if(!vis(r))return;if(r.q){box(r.t*A.hs,(r.t+r.w)*A.hs,'rgba(255,159,90,.10)','rgba(255,159,90,.7)',1);return}const a=r.t*A.hs,b=(r.t+r.w)*A.hs;r.pin?box(a,b,i==active?'rgba(211,107,255,.4)':'rgba(211,107,255,.22)','#d36bff',i==active?3:2):box(a,b,i==active?'rgba(63,208,196,.35)':'rgba(63,208,196,.14)',cv('--acc')==='#0b7a75'?'#14b8ad':'#3fd0c4',i==active?2:1)});
+const s=drag?[Math.min(drag.a,drag.b),Math.max(drag.a,drag.b)]:sel;
+if(s)box(s[0],s[1],'rgba(255,159,90,.25)','#ff9f5a',2);drawGuides(g,W,H,k);drawOverview();updTsel()}
+
+/* ---------- carga ---------- */
+async function load(file){
+if(!file)return;$('#empty').style.display='none';msg('Decodificando audio…');
+try{await AC.resume();buf=await AC.decodeAudioData(await file.arrayBuffer())}catch(e){$('#empty').style.display='grid';msg('No se pudo leer ese archivo. Prueba con MP3, WAV, OGG o M4A.');return}
+const n=buf.length,data=new Float32Array(n);for(let c=0;c<buf.numberOfChannels;c++){const ch=buf.getChannelData(c);for(let i=0;i<n;i++)data[i]+=ch[i]/buf.numberOfChannels}
+const S=await spec(data,buf.sampleRate);S.data=data;S.dur=n/buf.sampleRate;S.img=mkImg(S);S.name=file.name.replace(/\.[^.]+$/,'');A=S;
+view=[0,A.dur];sel=null;cur=null;best=null;results=[];active=-1;initTiers();cuts=[];cact=null;renderCuts();size();draw();renderList();
+for(const b of['bPlay','bZoomSel','bFind'])$('#'+b).disabled=true;$('#bAll').disabled=false;
+msg(file.name+' · '+fmt(A.dur)+'. Arrastra sobre la imagen para seleccionar un tramo.')}
+$('#file').onchange=e=>load(e.target.files[0]);
+const stg=$('#stage');stg.ondragover=e=>e.preventDefault();stg.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+
+/* ---------- interacción ---------- */
+const ov=$('#ov');
+ov.onpointerdown=e=>{if(!A||e.button!==0)return;ov.setPointerCapture(e.pointerId);const t=x2t(e.offsetX);drag={a:t,b:t}};
+ov.onpointermove=e=>{if(!drag)return;drag.b=Math.min(A.dur,Math.max(0,x2t(e.offsetX)));drawOv()};
+ov.onpointerup=e=>{if(!drag)return;const a=Math.min(drag.a,drag.b),b=Math.max(drag.a,drag.b);drag=null;
+if(b-a>=A.hs*6){sel=[a,b];msg('Selección: '+fmt(a)+' – '+fmt(b)+' ('+(b-a).toFixed(2)+' s). Haz clic dentro de la selección (o clic derecho) para marcarla en las capas, añadirla a recortes o buscar similares.')}else{cur=a;if(sel&&a>=sel[0]&&a<=sel[1]){showCtx(e.clientX,e.clientY);return drawOv()}msg('Cursor en '+fmt(a)+'. Pulsa «Marcar separación» (o la tecla B) para añadir un límite en la capa activa.')}
+for(const b of['bPlay','bZoomSel','bFind'])$('#'+b).disabled=!sel;drawOv()};
+ov.addEventListener('wheel',e=>{if(!A)return;e.preventDefault();const span=view[1]-view[0];
+if(e.shiftKey){const d=span*.12*Math.sign(e.deltaY||e.deltaX);setView(view[0]+d,view[1]+d)}
+else{const f=e.deltaY>0?1.25:.8,c=x2t(e.offsetX),ns=Math.min(A.dur,Math.max(A.hs*40,span*f)),r=(c-view[0])/span;setView(c-r*ns,c-r*ns+ns)}},{passive:false});
+function setView(a,b){const s=b-a;if(a<0){a=0;b=s}if(b>A.dur){b=A.dur;a=Math.max(0,b-s)}view=[a,b];draw()}
+$('#bAll').onclick=()=>setView(0,A.dur);
+$('#bZoomSel').onclick=()=>{const p=(sel[1]-sel[0])*.15;setView(sel[0]-p,sel[1]+p)};
+function play(a,b){if(src)try{src.stop()}catch(e){}AC.resume();src=AC.createBufferSource();src.buffer=buf;src.connect(AC.destination);src.start(0,a,b-a)}
+$('#bPlay').onclick=()=>play(sel[0],sel[1]);
+addEventListener('resize',()=>{if(A){size();draw()}});
+
+/* ---------- búsqueda ---------- */
+$('#bFind').onclick=async()=>{
+const btn=$('#bFind');btn.disabled=true;
+const a=Math.floor(sel[0]/A.hs),W=Math.min(A.T-a,Math.round((sel[1]-sel[0])/A.hs));
+const S=+$('#tf').value,tp=+$('#tt').value/100,G=blur(A.F,A.T,+$('#sm').value);
+const scales=tp>0?[1-tp,1,1+tp]:[1],r0=S,r1=NB-S,rows=r1-r0;
+const T=A.T;best=new Float32Array(T);bw=new Int32Array(T);
+const qs=scales.map(sc=>{const Wq=Math.max(4,Math.round(W*sc)),q=new Float32Array(Wq*rows);let m=0;
+for(let k=0;k<Wq;k++){const p=a+k*(W-1)/(Wq-1),i=Math.floor(p),f=p-i,i2=Math.min(T-1,i+1);for(let b=0;b<rows;b++){const v=G[i*NB+r0+b]*(1-f)+G[i2*NB+r0+b]*f;q[k*rows+b]=v;m+=v}}
+m/=q.length;let nn=0;for(let i=0;i<q.length;i++){q[i]-=m;nn+=q[i]*q[i]}nn=Math.sqrt(nn);
+if(nn<1e-6)return null;for(let i=0;i<q.length;i++)q[i]/=nn;return{q,Wq}}).filter(Boolean);
+if(!qs.length){msg('Ese tramo es casi plano (silencio). Selecciona uno con contenido.');btn.disabled=false;return}
+const step=Math.max(1,Math.floor(W/20));let cnt=0,tot=Math.floor(T/step);
+for(let t=0;t<T;t+=step){
+for(const{q,Wq}of qs){if(t+Wq>T)continue;const n=Wq*rows;
+for(let s=-S;s<=S;s++){let dot=0,sx=0,sxx=0;
+for(let k=0;k<Wq;k++){const o=(t+k)*NB+r0+s,qo=k*rows;for(let b=0;b<rows;b++){const x=G[o+b];dot+=q[qo+b]*x;sx+=x;sxx+=x*x}}
+const v=sxx-sx*sx/n;if(v<n*.0004)continue;const sc=dot/Math.sqrt(v);if(sc>best[t]){best[t]=sc;bw[t]=Wq}}}
+if(++cnt%120==0){msg('Buscando… '+Math.round(100*cnt/tot)+' %');await tick()}}
+Q={a,W};pick();btn.disabled=false;
+msg(results.length>1?(results.length-1)+' tramos similares encontrados.':'No hay tramos por encima de la similitud mínima. Baja el umbral o sube las tolerancias.')};
+
+function pick(){if(!best||!Q)return;const thr=$('#thr').value/100,ids=[];
+for(let t=0;t<best.length;t++)if(best[t]>=thr&&bw[t])ids.push(t);ids.sort((x,y)=>best[y]-best[x]);
+const acc=[];for(const t of ids){const w=bw[t];if(Math.abs(t-Q.a)<.6*Q.W)continue;if(acc.some(r=>Math.abs(r.t-t)<.6*Math.max(r.w,w)))continue;acc.push({t,w,score:best[t]});if(acc.length>=60)break}
+const keep=results.filter(r=>r.pin&&!r.q),same=(x,y)=>Math.abs(x.t-y.t)<.5*Math.max(x.w,y.w);acc.forEach(r=>{if(keep.some(k=>same(k,r)))r.pin=true});results=[{t:Q.a,w:Q.W,score:1,q:true},...acc,...keep.filter(k=>!acc.some(r=>same(k,r)))];active=-1;renderList();drawOv()}
+
+/* ---------- lista ---------- */
+function renderList(){const L=$('#list');L.innerHTML='';const R=rows();$('#cnt').textContent=results.length>1?'('+(R.length-1)+' de '+(results.length-1)+')':'';$('#fbtn').classList.toggle('on',!!flt);
+if(!results.length){L.innerHTML='<span class="hint">Aún no hay resultados. Selecciona un tramo y pulsa «Buscar similares».</span>';return}
+R.forEach(({r,i})=>{const d=document.createElement('div');d.className='it'+(r.q?' q':'')+(r.pin?' pn':'')+(i==active?' on':'');d.tabIndex=0;
+const a=r.t*A.hs,b=(r.t+r.w)*A.hs;
+d.innerHTML='<input type="checkbox" class="pk" title="Fijar: se conserva en las nuevas búsquedas"'+(r.pin?' checked':'')+(r.q?' style="visibility:hidden"':'')+'><span class="n">'+(r.q?'':i)+'</span><canvas width="240" height="80"></canvas><span class="t">'+fmt(a)+' – '+fmt(b)+'</span><span class="s">'+(r.q?'Referencia':Math.round(Math.min(1,r.score)*100)+' %')+'</span>';
+d.querySelector('canvas').getContext('2d').drawImage(A.img,r.t,0,r.w,NB,0,0,240,80);
+const go=()=>goRes(i);const pk=d.querySelector('.pk');pk.onclick=e=>e.stopPropagation();pk.onchange=()=>{r.pin=pk.checked;d.classList.toggle('pn',r.pin);drawOv()};
+d.onclick=go;d.onkeydown=e=>{if(e.target===d&&(e.key=='Enter'||e.key==' ')){e.preventDefault();go()}};L.appendChild(d)});if(results.length>1&&R.length<2)L.insertAdjacentHTML('beforeend','<span class="hint">Ningún resultado cumple el filtro. Cámbialo o quítalo.</span>')}
+
+/* ---------- controles ---------- */
+const bind=(i,o,f)=>{const u=()=>$(o).textContent=f($(i).value);$(i).addEventListener('input',u);u()};
+bind('#thr','#oThr',v=>v+' %');bind('#tt','#oTt',v=>'±'+v+' %');bind('#tf','#oTf',v=>'±'+v+' bandas');bind('#sm','#oSm',v=>v==0?'sin suavizar':'nivel '+v);
+$('#thr').addEventListener('input',pick);
+
+/* ---------- filtro y orden de la lista (estilo hoja de cálculo) ---------- */
+let flt=null,srt='desc';
+const vis=r=>{if(r.q||!flt)return true;const p=Math.round(Math.min(1,r.score)*100),{op,a,b}=flt;return op=='ge'?p>=a:op=='le'?p<=a:op=='eq'?Math.abs(p-a)<=1:(p>=Math.min(a,b)&&p<=Math.max(a,b))};
+function rows(){const R=results.map((r,i)=>({r,i})).filter(x=>vis(x.r)),q=R.filter(x=>x.r.q),o=R.filter(x=>!x.r.q);
+o.sort((x,y)=>srt=='time'?x.r.t-y.r.t:srt=='asc'?x.r.score-y.r.score:y.r.score-x.r.score);return[...q,...o]}
+const pop=$('#pop'),refresh=()=>{renderList();drawOv()};
+$('#fbtn').onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden};
+document.addEventListener('click',e=>{if(!e.target.closest('.hd'))pop.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')pop.hidden=true});
+$('#fop').onchange=()=>$('#fr2').hidden=$('#fop').value!='bt';
+pop.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{srt=b.dataset.sort;pop.hidden=true;refresh()});
+$('#fApply').onclick=()=>{const c=v=>Math.min(100,Math.max(0,+v||0));flt={op:$('#fop').value,a:c($('#fv1').value),b:c($('#fv2').value)};pop.hidden=true;refresh()};
+$('#fClear').onclick=()=>{flt=null;pop.hidden=true;refresh()};
+
+/* ---------- ejes, capas de anotación, navegación y exportación ---------- */
+let tiers=[],ta=0,cur=null,DL=null;
+function drawGuides(g,W,H,k){
+const hw=110*k,hs=250*k,lab=(s,y,r)=>{g.textAlign=r?'right':'left';const x=r?W-4*k:4*k;g.lineWidth=3*k;g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(s,x,y);g.fillStyle='#e8eef0';g.fillText(s,x,y)};
+g.font=(10*k)+'px sans-serif';g.textBaseline='middle';
+const line=y=>{g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=k;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()};
+[1,.5,0,-.5,-1].forEach(a=>{const y=hw/2-a*hw/2*.95;line(y);lab((a>0?'+':a<0?'\u2212':'')+Math.abs(a).toFixed(1),Math.min(hw-7*k,Math.max(7*k,y)),1)});
+const mm=2595*Math.log10(1+A.fmax/700);
+[100,200,500,1000,2000,5000,10000].forEach(f=>{if(f>=A.fmax)return;const y=hw+hs*(1-2595*Math.log10(1+f/700)/mm);line(y);lab(f>=1000?f/1000+' kHz':f+' Hz',y)});
+lab(Math.round(A.fmax/100)/10+' kHz',hw+8*k);
+g.textBaseline='alphabetic';g.textAlign='left';drawCuts(g,W,H,k);
+if(cur!=null&&cur>=view[0]&&cur<=view[1]){const x=t2x(cur,W);g.setLineDash([5*k,4*k]);g.strokeStyle='#fff';g.lineWidth=k;g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();g.setLineDash([])}
+tiers.forEach((tr,ti)=>{g.strokeStyle=ti==ta?'rgba(255,210,74,.9)':'rgba(255,210,74,.3)';g.lineWidth=k;tr.iv.forEach((v,i)=>{if(i&&v.a>=view[0]&&v.a<=view[1]){const x=t2x(v.a,W);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}})})}
+
+function drawOverview(){const c=$('#co'),k=devicePixelRatio,w=c.width=Math.round(c.clientWidth*k),h=c.height=Math.round(40*k),g=c.getContext('2d');if(!A)return;
+if(!A.pk||A.pk.w!=w){const d=A.data,per=d.length/w,st=Math.max(1,Math.floor(per/50)),arr=new Float32Array(w*2);for(let x=0;x<w;x++){let lo=0,hi=0;for(let i=Math.floor(x*per),e=Math.floor((x+1)*per);i<e;i+=st){const v=d[i];if(v<lo)lo=v;if(v>hi)hi=v}arr[2*x]=lo;arr[2*x+1]=hi}A.pk={w,arr}}
+g.fillStyle='#3a8f8a';for(let x=0;x<w;x++){const lo=A.pk.arr[2*x],hi=A.pk.arr[2*x+1];g.fillRect(x,h/2-hi*h*.45,1,Math.max(1,(hi-lo)*h*.45))}
+results.forEach((r,i)=>{if(!vis(r))return;g.fillStyle=r.q?'#ff9f5a':i==active?'#fff':r.pin?'#d36bff':'#3fd0c4';g.fillRect(r.t*A.hs/A.dur*w,0,Math.max(2*k,r.w*A.hs/A.dur*w),h*.22)});
+const x1=view[0]/A.dur*w,x2=view[1]/A.dur*w;g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x1,0,x2-x1,h);g.strokeStyle='#fff';g.lineWidth=k;g.strokeRect(x1,0,Math.max(2,x2-x1),h)}
+const co=$('#co');let pd=false;const panTo=e=>{const s=view[1]-view[0],m=e.offsetX/co.clientWidth*A.dur;setView(m-s/2,m+s/2)};
+co.onpointerdown=e=>{if(!A)return;pd=true;co.setPointerCapture(e.pointerId);panTo(e)};co.onpointermove=e=>{if(pd)panTo(e)};co.onpointerup=()=>{pd=false};
+
+function goRes(i){const r=results[i];if(!r)return;active=i;const a=r.t*A.hs,b=(r.t+r.w)*A.hs;const m=(a+b)/2,s=Math.max(view[1]-view[0],(b-a)*1.6);setView(m-s/2,m+s/2);renderList();play(a,b);const el=document.querySelector('#list .on');if(el)el.scrollIntoView({block:'nearest'})}
+function nav(d){const R=rows();if(results.length<2||!R.length){msg('Primero haz una búsqueda.');return}const p=R.findIndex(x=>x.i==active),n=R.length;goRes(R[p<0?(d>0?0:n-1):(p+d+n)%n].i)}
+$('#bPrev').onclick=()=>nav(-1);$('#bNext').onclick=()=>nav(1);
+$('#bPinAll').onclick=()=>{if(results.length<2)return;rows().forEach(({r})=>{if(!r.q)r.pin=true});renderList()};
+$('#bClean').onclick=()=>{if(results.length<2)return;results=results.filter(r=>r.q||r.pin);active=-1;renderList();drawOv()};
+
+/* ---------- la selección atraviesa las capas y tiene menú de acciones ---------- */
+function updTsel(){const e=$('#tsel');if(!e)return;const s=drag?[Math.min(drag.a,drag.b),Math.max(drag.a,drag.b)]:sel;if(!s||s[1]<view[0]||s[0]>view[1]){e.style.display='none';return}const sp=view[1]-view[0],a=Math.max(s[0],view[0]),b=Math.min(s[1],view[1]);e.style.display='block';e.style.left=(a-view[0])/sp*100+'%';e.style.width=(b-a)/sp*100+'%'}
+function markIn(ti,foc){addB(sel[0],ti);addB(sel[1],ti);if(!foc)return;ta=ti;redo();const mid=(sel[0]+sel[1])/2,k=tiers[ti].iv.findIndex(v=>v.a<=mid&&mid<v.b),row=document.querySelectorAll('.tr')[ti],e=row&&row.querySelector('.iv[data-k="'+k+'"]');if(e)e.focus()}
+function showCtx(x,y){if(!sel)return;const m=$('#ctx');m.innerHTML='';const h=document.createElement('div');h.className='h';h.textContent=fmt(sel[0])+' – '+fmt(sel[1])+' ('+(sel[1]-sel[0]).toFixed(2)+' s)';m.appendChild(h);
+[['Marcar selección en «'+tiers[ta].name+'»',()=>markIn(ta,true)],['Marcar selección en todas las capas',()=>{tiers.forEach((_,i)=>markIn(i,false));redo()}],['Añadir a recortes',()=>{if(addCut(sel[0],sel[1]))fin();else msg('Ese recorte ya existe.')}],['Buscar similares',()=>$('#bFind').click()],['Reproducir',()=>play(sel[0],sel[1])]].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{m.hidden=true;f()};m.appendChild(b)});
+m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+ov.oncontextmenu=e=>{if(!A||!sel)return;const t=x2t(e.offsetX);if(t>=sel[0]&&t<=sel[1]){e.preventDefault();showCtx(e.clientX,e.clientY)}};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))$('#ctx').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')$('#ctx').hidden=true});
+addEventListener('scroll',()=>{$('#ctx').hidden=true},{passive:true});
+
+/* ---------- seleccionar intervalos e importar TextGrid ---------- */
+let lastIv=null;
+function openMenu(x,y,head,items){const m=$('#ctx');m.innerHTML='';const h=document.createElement('div');h.className='h';h.textContent=head;m.appendChild(h);items.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{m.hidden=true;f()};m.appendChild(b)});m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+function setSel(a,b){sel=[a,b];for(const id of['bPlay','bZoomSel','bFind'])$('#'+id).disabled=false;if(a<view[0]||b>view[1]){const m=(a+b)/2,s=Math.max(view[1]-view[0],(b-a)*1.2);setView(m-s/2,m+s/2)}else drawOv();msg('Selección: '+fmt(a)+' – '+fmt(b)+' ('+(b-a).toFixed(2)+' s). Haz clic dentro de ella para marcarla, añadirla a recortes o buscar similares.')}
+function ctxIv(x,y,ti,iv){openMenu(x,y,tiers[ti].name+': '+fmt(iv.a)+' – '+fmt(iv.b),[['Seleccionar este intervalo',()=>setSel(iv.a,iv.b)],['Seleccionar y añadir a recortes',()=>{setSel(iv.a,iv.b);if(addCut(iv.a,iv.b,iv.text.trim()))fin()}],['Reproducir',()=>play(iv.a,iv.b)]])}
+$('#bSelIv').onclick=()=>{if(!A)return;if(!lastIv||!tiers.some(t=>t.iv.includes(lastIv))){msg('Haz clic primero en un intervalo de una capa (o clic derecho sobre él).');return}setSel(lastIv.a,lastIv.b)};
+
+function tgTokens(s){const T=[],n=s.length,num=/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;let i=0;
+while(i<n){const c=s[i];if(c=='"'){let j=i+1,t='';while(j<n){if(s[j]=='"'){if(s[j+1]=='"'){t+='"';j+=2;continue}break}t+=s[j++]}T.push({s:t});i=j+1}
+else if(/\s/.test(c))i++;else{let j=i;while(j<n&&!/\s/.test(s[j])&&s[j]!='"')j++;const w=s.slice(i,j);if(num.test(w))T.push({n:parseFloat(w)});i=j}}return T}
+function parseTG(txt){const T=tgTokens(txt);let p=0;const S=()=>{const t=T[p++];if(!t||t.s===undefined)throw 0;return t.s},N=()=>{const t=T[p++];if(!t||t.n===undefined)throw 0;return t.n};
+if(S()!='ooTextFile')throw 0;S();N();const xm=N(),nt=N(),out=[];let pts=0;
+for(let k=0;k<nt;k++){const cls=S(),name=S();N();N();const m=N();if(cls=='IntervalTier'){const iv=[];for(let j=0;j<m;j++){const a=N(),b=N(),text=S();iv.push({a,b,text})}out.push({name,iv})}else{for(let j=0;j<m;j++){N();S()}pts++}}
+return{tiers:out,pts,xm}}
+function fitTier(iv){iv=iv.filter(v=>v.b>v.a&&v.a<A.dur).sort((x,y)=>x.a-y.a);const o=[];let t=0;
+for(const v of iv){const a=Math.max(v.a,t),b=Math.min(v.b,A.dur);if(b<=a)continue;if(a-t>1e-6)o.push({a:t,b:a,text:''});o.push({a,b,text:v.text});t=b}
+if(A.dur-t>1e-6||!o.length){if(o.length&&A.dur-t<A.hs)o[o.length-1].b=A.dur;else o.push({a:t,b:A.dur,text:''})}return o}
+async function importTG(file){if(!file)return;if(!A){msg('Primero carga el audio y luego importa el TextGrid.');return}
+try{const u=new Uint8Array(await file.arrayBuffer()),enc=u[0]==0xFF&&u[1]==0xFE?'utf-16le':u[0]==0xFE&&u[1]==0xFF?'utf-16be':'utf-8';
+const{tiers:nt,pts,xm}=parseTG(new TextDecoder(enc).decode(u));if(!nt.length)throw 0;
+const fresh=tiers.length==1&&tiers[0].iv.length==1&&!tiers[0].iv[0].text,first=fresh?0:tiers.length;if(fresh)tiers=[];
+nt.forEach(t=>tiers.push({name:t.name,iv:fitTier(t.iv)}));ta=first;redo();
+msg(nt.length+' capa(s) importada(s) de '+file.name+'.'+(pts?' Se omitieron '+pts+' capa(s) de puntos (solo se admiten capas de intervalos).':'')+(Math.abs(xm-A.dur)>.5?' Aviso: el TextGrid dura '+xm.toFixed(2)+' s y el audio '+A.dur.toFixed(2)+' s; se ajustó al audio.':''))}
+catch(e){msg('No se pudo leer ese TextGrid. Debe estar en el formato de texto de Praat (largo o corto).')}}
+$('#tgf').onchange=e=>{importTG(e.target.files[0]);e.target.value=''};
+
+function initTiers(){tiers=[{name:'Capa 1',iv:[{a:0,b:A.dur,text:''}]}];ta=0}
+function addB(t,ti=ta){const iv=tiers[ti].iv,i=iv.findIndex(x=>t>x.a+A.hs*2&&t<x.b-A.hs*2);if(i<0)return false;const x=iv[i];iv.splice(i+1,0,{a:t,b:x.b,text:''});x.b=t;return true}
+function delB(ti,i){const iv=tiers[ti].iv;if(i<1)return;iv[i-1].b=iv[i].b;iv[i-1].text=(iv[i-1].text+' '+iv[i].text).trim();iv.splice(i,1)}
+const setTa=i=>{ta=i;document.querySelectorAll('.tr').forEach((r,j)=>r.classList.toggle('on',j==i));drawOv()};
+const redo=()=>{drawTiers();drawOv()};
+function drawTiers(){const T=$('#tiers');T.innerHTML='';if(!A)return;const v0=view[0],sp=view[1]-view[0];
+tiers.forEach((tr,ti)=>{const row=document.createElement('div');row.className='tr'+(ti==ta?' on':'');
+const nm=document.createElement('input');nm.className='tn';nm.value=tr.name;nm.title='Nombre de la capa';nm.onfocus=()=>setTa(ti);nm.onchange=()=>{tr.name=nm.value};row.appendChild(nm);
+tr.iv.forEach((iv,i)=>{if(iv.b<v0||iv.a>view[1])return;const a=Math.max(iv.a,v0),l=(a-v0)/sp*100,w=(Math.min(iv.b,view[1])-a)/sp*100;
+const c=document.createElement('input');c.className='iv';c.style.left=l+'%';c.style.width=w+'%';if(l<.01)c.style.paddingLeft='78px';c.value=iv.text;c.dataset.k=i;c.oncontextmenu=e=>{e.preventDefault();ctxIv(e.clientX,e.clientY,ti,iv)};c.title=fmt(iv.a)+' – '+fmt(iv.b);c.oninput=()=>{iv.text=c.value};c.onfocus=()=>{setTa(ti);lastIv=iv};row.appendChild(c);
+if(i>0&&iv.a>=v0&&iv.a<=view[1]){const h=document.createElement('div');h.className='bh';h.style.left=l+'%';h.title='Arrastra para mover; doble clic para quitar';
+h.onpointerdown=e=>{e.preventDefault();setTa(ti);h.setPointerCapture(e.pointerId);const rc=row.getBoundingClientRect();
+h.onpointermove=ev=>{const t=view[0]+(ev.clientX-rc.left)/rc.width*(view[1]-view[0]),tt=Math.min(iv.b-A.hs*2,Math.max(tr.iv[i-1].a+A.hs*2,t));tr.iv[i-1].b=tt;iv.a=tt;h.style.left=(tt-view[0])/(view[1]-view[0])*100+'%';drawOv()};
+h.onpointerup=()=>{h.onpointermove=null;drawTiers()}};
+h.ondblclick=()=>{delB(ti,i);redo()};row.appendChild(h)}});T.appendChild(row)});drawCutRow(T);const ts=document.createElement('div');ts.id='tsel';T.appendChild(ts);updTsel()}
+function markCur(){if(!A)return;if(cur==null){msg('Haz clic en la imagen para situar el cursor y luego marca la separación.');return}if(addB(cur))redo();else msg('Ya hay un límite en ese punto de la capa activa.')}
+$('#bMark').onclick=markCur;
+$('#bMarkSel').onclick=()=>{if(!sel){msg('Primero selecciona un tramo.');return}addB(sel[0]);addB(sel[1]);redo()};
+$('#bTier').onclick=()=>{if(!A)return;tiers.push({name:'Capa '+(tiers.length+1),iv:[{a:0,b:A.dur,text:''}]});ta=tiers.length-1;redo()};
+$('#bDelTier').onclick=()=>{if(!A||tiers.length<2){msg('Debe quedar al menos una capa.');return}tiers.splice(ta,1);ta=Math.min(ta,tiers.length-1);redo()};
+document.addEventListener('keydown',e=>{if((e.key=='b'||e.key=='B')&&!e.ctrlKey&&!e.metaKey&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))markCur()});
+
+const qt=s=>'"'+String(s).replace(/"/g,'""')+'"';
+const toCsv=()=>'\ufeff'+['capa,inicio_s,fin_s,duracion_s,texto'].concat(tiers.flatMap(t=>t.iv.map(v=>[qt(t.name),v.a.toFixed(4),v.b.toFixed(4),(v.b-v.a).toFixed(4),qt(v.text)].join(',')))).join('\r\n');
+function toTg(){const L=['File type = "ooTextFile"','Object class = "TextGrid"','','xmin = 0','xmax = '+A.dur,'tiers? <exists>','size = '+tiers.length,'item []:'];
+tiers.forEach((t,i)=>{L.push('    item ['+(i+1)+']:','        class = "IntervalTier"','        name = '+qt(t.name),'        xmin = 0','        xmax = '+A.dur,'        intervals: size = '+t.iv.length);t.iv.forEach((v,k)=>L.push('        intervals ['+(k+1)+']:','            xmin = '+v.a,'            xmax = '+v.b,'            text = '+qt(v.text)))});return L.join('\n')+'\n'}
+async function save(name,data){try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/plain;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg('Archivo descargado: '+name)}catch(e){msg('No se pudo descargar el archivo.')}}
+$('#bCsv').onclick=()=>{if(A)save((A.name||'audio')+'_anotaciones.csv',toCsv())};
+$('#bTg').onclick=()=>{if(A)save((A.name||'audio')+'.TextGrid',toTg())};
+
+/* ---------- capa de recortes y exportación de audio ---------- */
+let cuts=[],cact=null;
+const sortCuts=()=>cuts.sort((x,y)=>x.a-y.a);
+const selCut=c=>{cact=c;document.querySelectorAll('#clist .cw').forEach(r=>r.classList.toggle('on',r._c===c));drawOv()};
+function drawCuts(g,W,H,k){cuts.forEach(c=>{if(c.b<view[0]||c.a>view[1])return;const x1=t2x(c.a,W),x2=t2x(c.b,W);g.fillStyle=c.on?'rgba(110,220,130,.14)':'rgba(170,170,170,.08)';g.fillRect(x1,0,x2-x1,H);g.fillStyle=c.on?'#6edc82':'#8a979d';g.fillRect(x1,0,x2-x1,4*k);if(c===cact){g.strokeStyle='#fff';g.lineWidth=k;g.strokeRect(x1,0,x2-x1,H)}})}
+function drawCutRow(T){const row=document.createElement('div');row.className='tr cut';const chip=document.createElement('div');chip.className='tn';chip.textContent='Recortes';chip.style.pointerEvents='none';row.appendChild(chip);
+const pos=(el,c)=>{const sp=view[1]-view[0],a=Math.max(c.a,view[0]);el.style.left=(a-view[0])/sp*100+'%';el.style.width=(Math.min(c.b,view[1])-a)/sp*100+'%'};
+cuts.forEach(c=>{c.ri=null;if(c.b<view[0]||c.a>view[1])return;const bx=document.createElement('div');bx.className='cb'+(c.on?'':' off');pos(bx,c);bx.title=fmt(c.a)+' – '+fmt(c.b);
+const inp=document.createElement('input');inp.value=c.label;inp.placeholder='etiqueta';c.ri=inp;inp.oninput=()=>{c.label=inp.value;if(c.li)c.li.value=c.label};inp.onfocus=()=>selCut(c);bx.appendChild(inp);
+[['l','a'],['r','b']].forEach(([cl,k])=>{if(c[k]<view[0]||c[k]>view[1])return;const h=document.createElement('div');h.className='ch '+cl;h.title='Arrastra para ajustar el límite';
+h.onpointerdown=e=>{e.preventDefault();e.stopPropagation();h.setPointerCapture(e.pointerId);selCut(c);const rc=row.getBoundingClientRect();
+h.onpointermove=ev=>{const t=Math.min(A.dur,Math.max(0,view[0]+(ev.clientX-rc.left)/rc.width*(view[1]-view[0])));if(k=='a')c.a=Math.min(t,c.b-A.hs*2);else c.b=Math.max(t,c.a+A.hs*2);pos(bx,c);drawOv()};
+h.onpointerup=()=>{h.onpointermove=null;sortCuts();redo();renderCuts()}};bx.appendChild(h)});row.appendChild(bx)});T.appendChild(row)}
+function renderCuts(){const L=$('#clist');L.innerHTML='';const n=cuts.filter(c=>c.on).length;$('#ccnt').textContent=cuts.length?'('+n+' de '+cuts.length+' marcados)':'';$('#cExp').disabled=!n;
+if(!cuts.length){L.innerHTML='<span class="hint">Sin recortes todavía. Añade la selección, los resultados de la búsqueda o los intervalos de una capa.</span>';return}
+cuts.forEach(c=>{const r=document.createElement('div');r.className='cw'+(c===cact?' on':'');r._c=c;
+r.innerHTML='<input type="checkbox" title="Exportar"><input type="text" placeholder="etiqueta"><input type="number" step="0.01" min="0" title="Inicio (s)"><input type="number" step="0.01" min="0" title="Fin (s)"><span style="display:flex;gap:6px"><button title="Reproducir">▶</button><button title="Quitar">✕</button></span>';
+const [ck,tx,na,nb]=r.querySelectorAll('input'),[bp,bd]=r.querySelectorAll('button');ck.checked=c.on;tx.value=c.label;na.value=c.a.toFixed(3);nb.value=c.b.toFixed(3);c.li=tx;
+ck.onchange=()=>{c.on=ck.checked;renderCuts();redo()};tx.oninput=()=>{c.label=tx.value;if(c.ri)c.ri.value=c.label};tx.onfocus=()=>selCut(c);
+const upd=()=>{const a=+na.value,b=+nb.value;if(isFinite(a)&&isFinite(b)&&a>=0&&b<=A.dur+1e-6&&b-a>=A.hs*2){c.a=a;c.b=Math.min(b,A.dur)}else msg('Tiempos no válidos: el fin debe ser mayor que el inicio y estar dentro del audio.');sortCuts();renderCuts();redo()};na.onchange=upd;nb.onchange=upd;
+bp.onclick=()=>{selCut(c);if(c.a<view[0]||c.b>view[1]){const m=(c.a+c.b)/2,s=view[1]-view[0];setView(m-s/2,m+s/2)}play(c.a,c.b)};
+bd.onclick=()=>{cuts.splice(cuts.indexOf(c),1);if(cact===c)cact=null;renderCuts();redo()};r.onclick=e=>{if(e.target===r)selCut(c)};L.appendChild(r)})}
+const fin=()=>{sortCuts();renderCuts();redo()};
+const addCut=(a,b,label)=>{if(b-a<A.hs*2||cuts.some(c=>Math.abs(c.a-a)<A.hs*2&&Math.abs(c.b-b)<A.hs*2))return 0;cuts.push({a,b,label:label||'',on:true});return 1};
+$('#cSel').onclick=()=>{if(!A||!sel){msg('Primero selecciona un tramo en la imagen.');return}if(addCut(sel[0],sel[1]))fin();else msg('Ese recorte ya existe.')};
+$('#cRes').onclick=()=>{if(!A||results.length<2){msg('Primero haz una búsqueda.');return}let n=0;rows().forEach(({r})=>{n+=addCut(r.t*A.hs,(r.t+r.w)*A.hs,r.q?'referencia':'similar '+Math.round(Math.min(1,r.score)*100)+' %')});fin();msg(n+' recortes añadidos.')};
+$('#cTier').onclick=()=>{if(!A)return;let n=0;tiers[ta].iv.forEach(v=>{if(v.text.trim())n+=addCut(v.a,v.b,v.text.trim())});fin();msg(n?n+' recortes añadidos desde «'+tiers[ta].name+'».':'La capa activa no tiene intervalos con texto.')};
+$('#cAll').onclick=()=>{cuts.forEach(c=>{c.on=true});fin()};$('#cNone').onclick=()=>{cuts.forEach(c=>{c.on=false});fin()};
+
+function wav(a,b){const sr=buf.sampleRate,i0=Math.max(0,Math.floor(a*sr)),n=Math.min(buf.length,Math.ceil(b*sr))-i0,ch=buf.numberOfChannels,o=new DataView(new ArrayBuffer(44+n*ch*2)),w=(p,s)=>{for(let k=0;k<s.length;k++)o.setUint8(p+k,s.charCodeAt(k))};
+w(0,'RIFF');o.setUint32(4,36+n*ch*2,true);w(8,'WAVEfmt ');o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,ch,true);o.setUint32(24,sr,true);o.setUint32(28,sr*ch*2,true);o.setUint16(32,ch*2,true);o.setUint16(34,16,true);w(36,'data');o.setUint32(40,n*ch*2,true);
+const D=[];for(let c=0;c<ch;c++)D.push(buf.getChannelData(c));let p=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const v=Math.max(-1,Math.min(1,D[c][i0+i]));o.setInt16(p,v<0?v*32768:v*32767,true);p+=2}return new Uint8Array(o.buffer)}
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=~0;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(~c)>>>0};
+function zip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+for(const f of files){const nm=enc.encode(f.name),crc=crc32(f.data),n=f.data.length,L=new DataView(new ArrayBuffer(30)),C=new DataView(new ArrayBuffer(46));
+L.setUint32(0,0x04034b50,true);L.setUint16(4,20,true);L.setUint16(6,0x0800,true);L.setUint16(12,0x21,true);L.setUint32(14,crc,true);L.setUint32(18,n,true);L.setUint32(22,n,true);L.setUint16(26,nm.length,true);
+C.setUint32(0,0x02014b50,true);C.setUint16(4,20,true);C.setUint16(6,20,true);C.setUint16(8,0x0800,true);C.setUint16(14,0x21,true);C.setUint32(16,crc,true);C.setUint32(20,n,true);C.setUint32(24,n,true);C.setUint16(28,nm.length,true);C.setUint32(42,off,true);
+parts.push(new Uint8Array(L.buffer),nm,f.data);cd.push(new Uint8Array(C.buffer),nm);off+=30+nm.length+n}
+const E=new DataView(new ArrayBuffer(22));E.setUint32(0,0x06054b50,true);E.setUint16(8,files.length,true);E.setUint16(10,files.length,true);E.setUint32(12,cd.reduce((s,u)=>s+u.length,0),true);E.setUint32(16,off,true);
+return new Blob([...parts,...cd,new Uint8Array(E.buffer)],{type:'application/zip'})}
+const bad='/:*?"<>|'+String.fromCharCode(92);
+$('#cExp').onclick=async()=>{const on=cuts.filter(c=>c.on);if(!A||!on.length)return;const btn=$('#cExp');btn.disabled=true;const files=[],man=['archivo,etiqueta,inicio_s,fin_s,duracion_s'];
+for(let i=0;i<on.length;i++){const c=on[i],slug=[...c.label.trim()].filter(ch=>!bad.includes(ch)&&ch.charCodeAt(0)>31).join('').replace(/\s+/g,'_').slice(0,60)||'segmento',name=String(i+1).padStart(2,'0')+'_'+slug+'.wav';
+msg('Preparando '+(i+1)+' de '+on.length+'…');await tick();files.push({name,data:wav(c.a,c.b)});man.push([qt(name),qt(c.label),c.a.toFixed(4),c.b.toFixed(4),(c.b-c.a).toFixed(4)].join(','))}
+files.push({name:'recortes.csv',data:new TextEncoder().encode('\ufeff'+man.join('\r\n'))});
+await save((A.name||'audio')+'_recortes.zip',zip(files));renderCuts()};
+renderCuts();
+size();
+</script>
+</body>
+</html>
